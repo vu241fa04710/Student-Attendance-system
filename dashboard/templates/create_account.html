@@ -1,0 +1,44 @@
+{% extends "base_public.html" %}
+{% block title %}Create Faculty Account{% endblock %}
+{% block body %}
+<div class="center-wrap">
+    <div>
+        <div class="sheet">
+            <div class="letterhead-inner">
+                <div class="seal"><span>SA</span></div>
+                <div class="eyebrow">Faculty Access Portal</div>
+                <h1>Create Account</h1>
+                <p>Set up credentials for the faculty portal</p>
+            </div>
+
+            <div class="form-area">
+                {% if error %}
+                <div class="alert error">{{ error }}</div>
+                {% endif %}
+
+                <form method="POST" action="{{ url_for('create_account') }}">
+                    <div class="field">
+                        <label for="username">Username</label>
+                        <input type="text" id="username" name="username" minlength="3" required autofocus>
+                    </div>
+                    <div class="field">
+                        <label for="password">Password</label>
+                        <input type="password" id="password" name="password" minlength="6" required>
+                    </div>
+                    <div class="field">
+                        <label for="confirm_password">Confirm Password</label>
+                        <input type="password" id="confirm_password" name="confirm_password" minlength="6" required>
+                    </div>
+                    <button type="submit" class="submit">Create Account &rarr;</button>
+                </form>
+
+                <p style="text-align:center; margin-top:20px; font-size:12px;">
+                    Already registered?
+                    <a href="{{ url_for('login') }}" style="color:var(--gold);">Sign in</a>
+                </p>
+            </div>
+        </div>
+        <div class="footer-note">FACE-VERIFIED ATTENDANCE SYSTEM &nbsp;—&nbsp; RECORDS OFFICE</div>
+    </div>
+</div>
+{% endblock %}
