@@ -1,0 +1,57 @@
+{% extends "base_portal.html" %}
+{% block eyebrow %}Setup{% endblock %}
+{% block page_title %}Sections{% endblock %}
+{% block content %}
+
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            <div class="page-eyebrow" style="margin-bottom:4px;">Create</div>
+            <h2>Add a New Section</h2>
+        </div>
+    </div>
+
+    <form method="POST" action="{{ url_for('sections') }}" style="max-width: 420px;">
+        <div class="field">
+            <label for="name">Section Name</label>
+            <input type="text" id="name" name="name" placeholder="e.g. CSE-A" required>
+        </div>
+        <div class="field">
+            <label for="order">Display Order <span class="hint" style="text-transform:none;">(optional)</span></label>
+            <input type="number" id="order" name="order" placeholder="{{ next_order }}">
+            <div class="hint">Controls the order sections appear in lists. Leave blank to add at the end.</div>
+        </div>
+        <button type="submit" class="submit">Create Section</button>
+    </form>
+</div>
+
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            <div class="page-eyebrow" style="margin-bottom:4px;">Existing</div>
+            <h2>All Sections (in order)</h2>
+        </div>
+    </div>
+
+    {% if all_sections %}
+    <table>
+        <thead>
+            <tr><th>Order</th><th>Section</th><th>Students</th><th>Subjects</th></tr>
+        </thead>
+        <tbody>
+            {% for s in all_sections %}
+            <tr>
+                <td class="mono">{{ s.order }}</td>
+                <td class="name-cell">{{ s._id }}</td>
+                <td class="mono">{{ s.student_count }}</td>
+                <td class="mono">{{ s.subject_count }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty">— No sections yet. Create your first one above. —</div>
+    {% endif %}
+</div>
+
+{% endblock %}

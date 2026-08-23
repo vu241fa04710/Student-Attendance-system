@@ -1,0 +1,40 @@
+{% extends "base_public.html" %}
+{% block title %}Faculty Sign In{% endblock %}
+{% block body %}
+<div class="center-wrap">
+    <div>
+        <div class="sheet">
+            <div class="letterhead-inner">
+                <div class="seal"><span>SA</span></div>
+                <div class="eyebrow">Faculty Access Portal</div>
+                <h1>Attendance Registry</h1>
+                <p>Sign in to manage sections, subjects &amp; records</p>
+            </div>
+
+            <div class="form-area">
+                {% if error %}
+                <div class="alert error">{{ error }}</div>
+                {% endif %}
+
+                <form method="POST" action="{{ url_for('login') }}">
+                    <input type="hidden" name="next" value="{{ next_url or '' }}">
+                    <div class="field">
+                        <label for="username">Username</label>
+                        <input type="text" id="username" name="username" placeholder="e.g. teacher" required autofocus>
+                    </div>
+                    <div class="field">
+                        <label for="password">Password</label>
+                        <input type="password" id="password" name="password" placeholder="••••••••" required>
+                    </div>
+                    <button type="submit" class="submit">Enter Registry &rarr;</button>
+                </form>
+
+                <div class="credentials-note">
+                    Demo credentials &nbsp;·&nbsp; <b>teacher</b> / <b>admin123</b>
+                </div>
+            </div>
+        </div>
+        <div class="footer-note">FACE-VERIFIED ATTENDANCE SYSTEM &nbsp;—&nbsp; RECORDS OFFICE</div>
+    </div>
+</div>
+{% endblock %}

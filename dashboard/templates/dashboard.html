@@ -1,0 +1,108 @@
+{% extends "base_portal.html" %}
+{% block eyebrow %}Overview{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block content %}
+
+<div class="cards">
+    <div class="card">
+        <div class="tab">Sections</div>
+        <div class="num">{{ section_summaries|length }}</div>
+        <div class="label">Active Sections</div>
+    </div>
+    <div class="card">
+        <div class="tab">On File</div>
+        <div class="num">{{ total_students }}</div>
+        <div class="label">Registered Students</div>
+    </div>
+    <div class="card present">
+        <div class="tab">Today</div>
+        <div class="num">{{ total_present_today }}</div>
+        <div class="label">Checked In &middot; {{ today }}</div>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            <div class="page-eyebrow" style="margin-bottom:4px;">By Section</div>
+            <h2>Section Summary</h2>
+        </div>
+    </div>
+
+    {% if section_summaries %}
+    <table>
+        <thead>
+            <tr><th>Section</th><th>Students</th><th>Present Today</th><th></th></tr>
+        </thead>
+        <tbody>
+            {% for s in section_summaries %}
+            <tr>
+                <td class="name-cell">{{ s.name }}</td>
+                <td class="mono">{{ s.total }}</td>
+                <td class="mono">{{ s.present }} / {{ s.total }}</td>
+                <td><a href="{{ url_for('dashboard') }}?section={{ s.name | urlencode }}" class="btn-pill" style="background: var(--paper-2); color: var(--ink-2);">View &rarr;</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty">— No sections created yet. Add one from the Sections tab. —</div>
+    {% endif %}
+</div>
+
+{% if selected_section %}
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            <div class="page-eyebrow" style="margin-bottom:4px;">Section {{ selected_section }}</div>
+            <h2>Student Roster &amp; Check-In Times</h2>
+        </div>
+    </div>
+
+    {% if roster %}
+    <table>
+        <thead>
+            <tr><th>Register No.</th><th>Name</th><th>Checked In</th><th>Reassign Section</th><th></th></tr>
+        </thead>
+        <tbody>
+            {% for r in roster %}
+            <tr>
+                <td class="mono">{{ "%05d"|format(r.register_number) }}</td>
+                <td class="name-cell">{{ r.name }}</td>
+                <td class="mono">
+                    {% if r.last_checkin %}
+                        <span class="badge unlocked">{{ r.last_checkin }}</span>
+                    {% else %}
+                        <span class="badge locked">Not yet</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <form method="POST" action="{{ url_for('change_section') }}" style="display:flex; gap:8px;">
+                        <input type="hidden" name="register_number" value="{{ r.register_number }}">
+                        <input type="hidden" name="return_section" value="{{ selected_section }}">
+                        <select name="new_section" style="padding:6px 8px; border:1px solid var(--line); font-size:12.5px;">
+                            {% for s in all_sections %}
+                            <option value="{{ s }}" {{ 'selected' if s == r.section else '' }}>{{ s }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn-secondary" style="padding:6px 12px; font-size:10px;">Update</button>
+                    </form>
+                </td>
+                <td>
+                    <form method="POST" action="{{ url_for('remove_student') }}" onsubmit="return confirm('Remove this student? Attendance history will be preserved.');">
+                        <input type="hidden" name="register_number" value="{{ r.register_number }}">
+                        <input type="hidden" name="return_section" value="{{ selected_section }}">
+                        <button type="submit" class="danger-btn">Remove</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty">— No students registered in this section yet. —</div>
+    {% endif %}
+</div>
+{% endif %}
+
+{% endblock %}

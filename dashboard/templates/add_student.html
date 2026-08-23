@@ -1,0 +1,48 @@
+{% extends "base_public.html" %}
+{% block title %}Add New Student · Attendance Registry{% endblock %}
+{% block body %}
+<header class="letterhead">
+    <div class="brand">
+        <div class="seal-sm"><span>SA</span></div>
+        <div class="brand-text">
+            <div class="eyebrow">Faculty Verified</div>
+            <h1>Register New Student</h1>
+        </div>
+    </div>
+    <a href="{{ url_for('scan') }}" class="btn-pill ghost">&larr; Back to Scan</a>
+</header>
+
+<div class="kiosk-wrap" style="max-width: 560px;">
+    <div class="panel" style="padding: 32px;">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                <div class="alert {{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <form method="POST" action="{{ url_for('add_student') }}">
+            <div class="field">
+                <label for="full_name">Full Name</label>
+                <input type="text" id="full_name" name="full_name" placeholder="e.g. Asha Rao" required>
+            </div>
+            <div class="field">
+                <label for="register_number">Register Number <span class="hint" style="text-transform:none;">(numeric only)</span></label>
+                <input type="text" id="register_number" name="register_number" inputmode="numeric" placeholder="e.g. 21001" required>
+            </div>
+            <div class="field">
+                <label for="section">Section</label>
+                <input type="text" id="section" name="section" list="section-options" placeholder="e.g. CSE-A" required>
+                <datalist id="section-options">
+                    {% for s in sections %}
+                    <option value="{{ s._id }}">
+                    {% endfor %}
+                </datalist>
+                <div class="hint">Must match a section already created in the faculty portal.</div>
+            </div>
+            <button type="submit" class="submit" style="width:100%;">Continue to Add Face &rarr;</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

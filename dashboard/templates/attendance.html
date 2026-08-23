@@ -1,0 +1,88 @@
+{% extends "base_portal.html" %}
+{% block eyebrow %}Reports{% endblock %}
+{% block page_title %}Attendance{% endblock %}
+{% block content %}
+
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            <div class="page-eyebrow" style="margin-bottom:4px;">Filter</div>
+            <h2>Select Section &amp; Duration</h2>
+        </div>
+    </div>
+
+    <form method="GET" action="{{ url_for('attendance_report') }}" class="field-row" style="align-items:flex-end;">
+        <div class="field">
+            <label for="section">Section</label>
+            <select id="section" name="section" required>
+                <option value="" disabled {{ 'selected' if not selected_section else '' }}>Choose section</option>
+                {% for s in all_sections %}
+                <option value="{{ s }}" {{ 'selected' if s == selected_section else '' }}>{{ s }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label for="date_from">From</label>
+            <input type="date" id="date_from" name="date_from" value="{{ date_from }}" required>
+        </div>
+        <div class="field">
+            <label for="date_to">To</label>
+            <input type="date" id="date_to" name="date_to" value="{{ date_to }}" required>
+        </div>
+        <div class="field" style="flex: 0 0 auto;">
+            <button type="submit" class="submit">View Report</button>
+        </div>
+    </form>
+</div>
+
+{% if selected_section %}
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            <div class="page-eyebrow" style="margin-bottom:4px;">{{ date_from }} &rarr; {{ date_to }}</div>
+            <h2>Section {{ selected_section }} — Subject-wise Attendance</h2>
+        </div>
+    </div>
+
+    {% if subject_codes %}
+    <div style="overflow-x:auto;">
+    <table>
+        <thead>
+            <tr>
+                <th>Register No.</th>
+                <th>Name</th>
+                {% for code in subject_codes %}
+                <th>{{ code }}<br><span style="font-weight:400; text-transform:none; letter-spacing:0;">P / C / %</span></th>
+                {% endfor %}
+                <th>Overall %</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in report_rows %}
+            <tr>
+                <td class="mono">{{ "%05d"|format(row.register_number) }}</td>
+                <td class="name-cell">{{ row.name }}</td>
+                {% for code in subject_codes %}
+                {% set cell = row.subjects.get(code) %}
+                <td class="mono">
+                    {% if cell %}
+                        {{ cell.present }} / {{ cell.completed }} —
+                        <span class="badge {{ cell.badge_class }}">{{ cell.pct }}%</span>
+                    {% else %}
+                        <span class="badge locked">—</span>
+                    {% endif %}
+                </td>
+                {% endfor %}
+                <td class="mono"><span class="badge {{ row.overall_badge_class }}">{{ row.overall_pct }}%</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+    <div class="empty">— No subjects exist for this section yet. Add some from the Subjects tab. —</div>
+    {% endif %}
+</div>
+{% endif %}
+
+{% endblock %}

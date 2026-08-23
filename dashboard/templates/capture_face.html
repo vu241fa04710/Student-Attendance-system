@@ -1,0 +1,94 @@
+{% extends "base_public.html" %}
+{% block title %}Add Face · Attendance Registry{% endblock %}
+{% block body %}
+<header class="letterhead">
+    <div class="brand">
+        <div class="seal-sm"><span>SA</span></div>
+        <div class="brand-text">
+            <div class="eyebrow">Step 2 of 2</div>
+            <h1>Add Face — {{ student.name }}</h1>
+        </div>
+    </div>
+    <a href="{{ url_for('scan') }}" class="btn-pill ghost">&larr; Back to Scan</a>
+</header>
+
+<div class="kiosk-wrap">
+    <div class="kiosk-hero">
+        <div class="eyebrow">Register No. {{ student.register_number }} &middot; Section {{ student.section }}</div>
+        <h1>Capture Face Samples</h1>
+        <p>Ask the student to look at the camera and slowly turn their head</p>
+    </div>
+
+    <div class="camera-frame" id="camera-frame">
+        <div class="placeholder">Press "Add Face" to begin capturing</div>
+    </div>
+
+    <div style="margin-top:18px;">
+        <div style="background: var(--paper-2); height: 8px; border: 1px solid var(--line);">
+            <div id="progress-bar" style="background: var(--gold); height: 100%; width: 0%; transition: width 0.2s;"></div>
+        </div>
+        <p style="text-align:center; font-family:'IBM Plex Mono', monospace; font-size:11.5px; margin-top:10px; color: var(--slate);">
+            <span id="progress-text">0</span> / {{ target_samples }} samples captured
+        </p>
+    </div>
+
+    <div class="scan-controls">
+        <button type="button" class="btn-primary" id="capture-btn">Add Face</button>
+        <button type="button" class="btn-secondary" id="train-btn" style="display:none;">Finish &amp; Train Model</button>
+    </div>
+
+    <div id="done-message" style="text-align:center; margin-top:20px; display:none;"></div>
+</div>
+
+<script>
+const cameraFrame = document.getElementById('camera-frame');
+const captureBtn = document.getElementById('capture-btn');
+const trainBtn = document.getElementById('train-btn');
+const progressBar = document.getElementById('progress-bar');
+const progressText = document.getElementById('progress-text');
+const doneMessage = document.getElementById('done-message');
+const target = {{ target_samples }};
+let pollTimer = null;
+
+captureBtn.addEventListener('click', () => {
+    cameraFrame.innerHTML = `<img src="{{ url_for('capture_feed', register_number=student.register_number) }}" alt="Capturing face">`;
+    captureBtn.disabled = true;
+    pollTimer = setInterval(pollProgress, 500);
+});
+
+function pollProgress() {
+    fetch("{{ url_for('capture_status', register_number=student.register_number) }}")
+        .then(r => r.json())
+        .then(data => {
+            const pct = Math.min(100, Math.round((data.count / target) * 100));
+            progressBar.style.width = pct + '%';
+            progressText.textContent = data.count;
+            if (data.count >= target) {
+                clearInterval(pollTimer);
+                cameraFrame.innerHTML = '<div class="placeholder">Capture complete</div>';
+                captureBtn.style.display = 'none';
+                trainBtn.style.display = 'inline-block';
+            }
+        });
+}
+
+trainBtn.addEventListener('click', () => {
+    trainBtn.disabled = true;
+    trainBtn.textContent = 'Training...';
+    fetch("{{ url_for('train_now') }}", { method: 'POST' })
+        .then(r => r.json())
+        .then(data => {
+            doneMessage.style.display = 'block';
+            doneMessage.innerHTML = data.success
+                ? `<div class="alert success">${data.message} — Redirecting to scan page...</div>`
+                : `<div class="alert error">${data.message}</div>`;
+            if (data.success) {
+                setTimeout(() => { window.location.href = "{{ url_for('scan') }}"; }, 1800);
+            } else {
+                trainBtn.disabled = false;
+                trainBtn.textContent = 'Finish & Train Model';
+            }
+        });
+});
+</script>
+{% endblock %}

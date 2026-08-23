@@ -1,0 +1,40 @@
+{% extends "base_public.html" %}
+{% block body %}
+<div class="portal-shell">
+    <aside class="sidebar">
+        <div class="brand-block">
+            <div class="seal-sm"><span>SA</span></div>
+            <div>
+                <div class="eyebrow">Records Office</div>
+                <h1>Attendance Registry</h1>
+            </div>
+        </div>
+        <nav>
+            <a href="{{ url_for('dashboard') }}" class="{{ 'active' if active_page == 'dashboard' else '' }}"><span class="ic">&#9635;</span> Dashboard</a>
+            <a href="{{ url_for('sections') }}" class="{{ 'active' if active_page == 'sections' else '' }}"><span class="ic">&#9776;</span> Sections</a>
+            <a href="{{ url_for('subjects') }}" class="{{ 'active' if active_page == 'subjects' else '' }}"><span class="ic">&#9998;</span> Subjects</a>
+            <a href="{{ url_for('attendance_report') }}" class="{{ 'active' if active_page == 'attendance' else '' }}"><span class="ic">&#9737;</span> Attendance</a>
+            <a href="{{ url_for('scan') }}" class="{{ 'active' if active_page == 'scan' else '' }}"><span class="ic">&#9673;</span> Face Scan Kiosk</a>
+        </nav>
+        <div class="foot">
+            <div class="who-name">Signed in as <b>{{ session.get('username', 'teacher') }}</b></div>
+            <a href="{{ url_for('logout') }}">Log Out &rarr;</a>
+        </div>
+    </aside>
+
+    <main class="portal-main">
+        <div class="page-eyebrow">{% block eyebrow %}Records Office{% endblock %}</div>
+        <h1 class="page-title">{% block page_title %}Dashboard{% endblock %}</h1>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                <div class="alert {{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+</div>
+{% endblock %}

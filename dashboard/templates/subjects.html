@@ -1,0 +1,128 @@
+{% extends "base_portal.html" %}
+{% block eyebrow %}Setup{% endblock %}
+{% block page_title %}Subjects{% endblock %}
+{% block content %}
+
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            <div class="page-eyebrow" style="margin-bottom:4px;">Create</div>
+            <h2>Add Subjects to a Section</h2>
+        </div>
+    </div>
+
+    {% if not all_sections %}
+    <div class="empty">— Create a section first before adding subjects. —</div>
+    {% else %}
+    <form method="POST" action="{{ url_for('subjects') }}" id="subject-form">
+        <div class="field-row">
+            <div class="field">
+                <label for="section">Section</label>
+                <select id="section" name="section" required>
+                    <option value="" disabled selected>Choose section</option>
+                    {% for s in all_sections %}
+                    <option value="{{ s }}">{{ s }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label for="subject_count">Number of Subjects to Add</label>
+                <input type="number" id="subject_count" name="subject_count" min="1" max="12" placeholder="e.g. 3" required>
+            </div>
+        </div>
+
+        <button type="button" class="btn-secondary" id="generate-rows-btn" style="margin-bottom:20px;">Generate Fields</button>
+
+        <div id="subject-rows"></div>
+
+        <button type="submit" class="submit" id="submit-subjects-btn" style="display:none;">Save Subjects</button>
+    </form>
+    {% endif %}
+</div>
+
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            <div class="page-eyebrow" style="margin-bottom:4px;">Existing</div>
+            <h2>Subjects by Section</h2>
+        </div>
+        <form method="GET" action="{{ url_for('subjects') }}" style="display:flex; gap:8px;">
+            <select name="view_section" onchange="this.form.submit()" style="padding:8px 10px; border:1px solid var(--line); font-size:12.5px;">
+                <option value="">All sections</option>
+                {% for s in all_sections %}
+                <option value="{{ s }}" {{ 'selected' if s == view_section else '' }}>{{ s }}</option>
+                {% endfor %}
+            </select>
+        </form>
+    </div>
+
+    {% if subject_list %}
+    <table>
+        <thead>
+            <tr><th>Code</th><th>Name</th><th>Section</th><th>Lock Status</th><th></th></tr>
+        </thead>
+        <tbody>
+            {% for sub in subject_list %}
+            <tr>
+                <td class="mono">{{ sub.code }}</td>
+                <td class="name-cell">{{ sub.name }}</td>
+                <td class="mono">{{ sub.section }}</td>
+                <td>
+                    {% if sub.is_locked %}
+                    <span class="badge locked">Locked until {{ sub.locked_until_display }}</span>
+                    {% else %}
+                    <span class="badge unlocked">Unlocked</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <form method="POST" action="{{ url_for('delete_subject') }}" onsubmit="return confirm('Remove this subject?');">
+                        <input type="hidden" name="subject_id" value="{{ sub._id }}">
+                        <input type="hidden" name="view_section" value="{{ view_section }}">
+                        <button type="submit" class="danger-btn" {{ 'disabled' if sub.is_locked else '' }}>Remove</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty">— No subjects found. —</div>
+    {% endif %}
+</div>
+
+<script>
+document.getElementById('generate-rows-btn')?.addEventListener('click', () => {
+    const count = parseInt(document.getElementById('subject_count').value || '0', 10);
+    const container = document.getElementById('subject-rows');
+    container.innerHTML = '';
+
+    if (!count || count < 1) {
+        alert('Enter how many subjects you want to add first.');
+        return;
+    }
+
+    for (let i = 0; i < count; i++) {
+        const row = document.createElement('div');
+        row.className = 'subject-row';
+        row.innerHTML = `
+            <div class="field code">
+                <label>Subject Code</label>
+                <input type="text" name="subject_code_${i}" placeholder="e.g. CS301" required>
+            </div>
+            <div class="field name">
+                <label>Subject Name</label>
+                <input type="text" name="subject_name_${i}" placeholder="e.g. Data Structures" required>
+            </div>
+            <div class="field days">
+                <label>Lock (days)</label>
+                <input type="number" name="lock_days_${i}" min="0" value="30" required>
+            </div>
+        `;
+        container.appendChild(row);
+    }
+
+    document.getElementById('submit-subjects-btn').style.display = 'inline-block';
+});
+</script>
+
+{% endblock %}

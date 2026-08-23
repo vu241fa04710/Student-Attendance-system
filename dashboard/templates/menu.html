@@ -1,0 +1,48 @@
+{% extends "base_public.html" %}
+{% block title %}Attendance Registry{% endblock %}
+{% block body %}
+<div class="center-wrap">
+    <div style="width:100%; max-width: 780px;">
+        <div class="kiosk-hero" style="margin-bottom: 40px;">
+            <div class="seal-sm" style="width:56px; height:56px; margin: 0 auto 18px; border-color: var(--gold);">
+                <span style="font-size:17px;">SA</span>
+            </div>
+            <div class="eyebrow">Face-Verified Attendance System</div>
+            <h1>Attendance Registry</h1>
+            <p>Choose how you'd like to continue</p>
+        </div>
+
+        <div style="display:flex; gap: 22px; flex-wrap: wrap;">
+            <a href="{{ url_for('scan') }}" style="flex:1; min-width: 280px; text-decoration:none;">
+                <div class="sheet" style="max-width: none;">
+                    <div class="letterhead-inner" style="padding: 34px 30px 22px;">
+                        <div class="seal"><span>&#9673;</span></div>
+                        <div class="eyebrow">For Students</div>
+                        <h1 style="font-size: 21px;">Face Recognition</h1>
+                        <p>Scan your face to mark today's attendance</p>
+                    </div>
+                    <div class="form-area" style="padding: 22px 30px 30px; text-align:center;">
+                        <span class="btn-primary" style="display:inline-block;">Open Camera &rarr;</span>
+                    </div>
+                </div>
+            </a>
+
+            <a href="{{ url_for('login') }}" style="flex:1; min-width: 280px; text-decoration:none;">
+                <div class="sheet" style="max-width: none;">
+                    <div class="letterhead-inner" style="padding: 34px 30px 22px;">
+                        <div class="seal"><span>SA</span></div>
+                        <div class="eyebrow">For Faculty</div>
+                        <h1 style="font-size: 21px;">Faculty Portal</h1>
+                        <p>Sections, subjects, and attendance reports</p>
+                    </div>
+                    <div class="form-area" style="padding: 22px 30px 30px; text-align:center;">
+                        <span class="btn-primary" style="display:inline-block;">Sign In &rarr;</span>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+        <div class="footer-note" style="margin-top: 34px;">FACE-VERIFIED ATTENDANCE SYSTEM &nbsp;—&nbsp; RECORDS OFFICE</div>
+    </div>
+</div>
+{% endblock %}

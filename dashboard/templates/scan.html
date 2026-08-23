@@ -1,0 +1,162 @@
+{% extends "base_public.html" %}
+{% block title %}Face Recognition · Attendance Registry{% endblock %}
+{% block body %}
+<header class="letterhead">
+    <div class="brand">
+        <div class="seal-sm"><span>SA</span></div>
+        <div class="brand-text">
+            <div class="eyebrow">Student Check-In</div>
+            <h1>Face Recognition</h1>
+        </div>
+    </div>
+    <a href="{{ url_for('menu') }}" class="btn-pill ghost">&larr; Menu</a>
+</header>
+
+<div class="kiosk-wrap">
+    <div class="kiosk-hero">
+        <div class="eyebrow">Live Attendance</div>
+        <h1>Scan Your Face</h1>
+        <p>Select today's section and subject, then look at the camera</p>
+    </div>
+
+    <form id="context-form" class="context-bar">
+        <div class="field">
+            <label for="section-select">Section</label>
+            <select id="section-select" name="section" required>
+                <option value="" disabled selected>Choose section</option>
+                {% for s in sections %}
+                <option value="{{ s._id|string }}">{{ s._id }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label for="subject-select">Subject</label>
+            <select id="subject-select" name="subject" required disabled>
+                <option value="" disabled selected>Choose section first</option>
+            </select>
+        </div>
+    </form>
+
+    <div class="camera-frame" id="camera-frame">
+        <div class="placeholder" id="camera-placeholder">
+            Select a section &amp; subject above,<br>then press "Start Scanning"
+        </div>
+    </div>
+
+    <div id="attendance-notice" style="display:none; text-align:center; margin-top:16px; color:var(--green); font-weight:600;"></div>
+
+    <div class="scan-controls">
+        <button type="button" class="btn-primary" id="start-btn" disabled>Start Scanning</button>
+        <button type="button" class="btn-secondary" id="stop-btn" style="display:none;">Stop</button>
+    </div>
+
+    <div class="add-student-cta">
+        <p style="font-size:12.5px; color:var(--slate); margin-bottom:14px;">New student not recognized above?</p>
+        <a href="{{ url_for('add_student') }}" class="btn-primary">+ Add New Student</a>
+    </div>
+</div>
+
+<script>
+const subjectsBySection = {{ subjects_by_section | tojson }};
+const sectionSelect = document.getElementById('section-select');
+const subjectSelect = document.getElementById('subject-select');
+const startBtn = document.getElementById('start-btn');
+const stopBtn = document.getElementById('stop-btn');
+const cameraFrame = document.getElementById('camera-frame');
+const attendanceNotice = document.getElementById('attendance-notice');
+let notificationTimer = null;
+let lastNotificationId = null;
+let audioContext = null;
+
+function beep() {
+    audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.frequency.value = 880;
+    gain.gain.setValueAtTime(0.12, audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.2);
+    oscillator.connect(gain).connect(audioContext.destination);
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + 0.2);
+}
+
+function pollAttendance() {
+    fetch(`{{ url_for('attendance_status') }}?section=${encodeURIComponent(sectionSelect.value)}&subject=${encodeURIComponent(subjectSelect.value)}`)
+        .then(response => response.json())
+        .then(data => {
+            if (lastNotificationId === null) {
+                lastNotificationId = data.id;
+            } else if (data.id > lastNotificationId) {
+                lastNotificationId = data.id;
+                attendanceNotice.textContent = data.status === 'already_marked'
+                    ? `Attendance already marked today for ${data.name}`
+                    : `Attendance marked successfully for ${data.name}`;
+                attendanceNotice.style.display = 'block';
+                if (data.status === 'marked') {
+                    beep();
+                }
+                clearTimeout(notificationTimer);
+                clearInterval(notificationTimer);
+                cameraFrame.innerHTML = '<div class="placeholder">Scan complete</div>';
+                startBtn.style.display = 'inline-block';
+                stopBtn.style.display = 'none';
+                sectionSelect.disabled = false;
+                subjectSelect.disabled = false;
+                notificationTimer = setTimeout(() => attendanceNotice.style.display = 'none', 4000);
+            }
+        })
+        .catch(() => {});
+}
+
+function refreshSubjects() {
+    const section = sectionSelect.value;
+    subjectSelect.innerHTML = '';
+    const subs = subjectsBySection[section] || [];
+    if (!section) {
+        subjectSelect.disabled = true;
+        subjectSelect.innerHTML = '<option value="" disabled selected>Choose section first</option>';
+    } else if (subs.length === 0) {
+        subjectSelect.disabled = true;
+        subjectSelect.innerHTML = '<option value="" disabled selected>No subjects for this section yet</option>';
+    } else {
+        subjectSelect.disabled = false;
+        subjectSelect.innerHTML = '<option value="" disabled selected>Choose subject</option>' +
+            subs.map(s => `<option value="${s.code}">${s.code} — ${s.name}</option>`).join('');
+    }
+    checkReady();
+}
+
+function checkReady() {
+    startBtn.disabled = !(sectionSelect.value && subjectSelect.value);
+}
+
+sectionSelect.addEventListener('change', refreshSubjects);
+subjectSelect.addEventListener('change', checkReady);
+
+startBtn.addEventListener('click', () => {
+    const section = encodeURIComponent(sectionSelect.value);
+    const subject = encodeURIComponent(subjectSelect.value);
+    cameraFrame.innerHTML = `
+        <div class="live-tag"><span class="dot"></span> LIVE</div>
+        <img src="{{ url_for('video_feed') }}?section=${section}&subject=${subject}" alt="Live camera feed">
+    `;
+    startBtn.style.display = 'none';
+    stopBtn.style.display = 'inline-block';
+    sectionSelect.disabled = true;
+    subjectSelect.disabled = true;
+    lastNotificationId = null;
+    pollAttendance();
+    notificationTimer = setInterval(pollAttendance, 500);
+});
+
+stopBtn.addEventListener('click', () => {
+    cameraFrame.innerHTML = '<div class="placeholder" id="camera-placeholder">Select a section &amp; subject above,<br>then press "Start Scanning"</div>';
+    startBtn.style.display = 'inline-block';
+    stopBtn.style.display = 'none';
+    sectionSelect.disabled = false;
+    subjectSelect.disabled = subjectSelect.options.length <= 1;
+    clearInterval(notificationTimer);
+    lastNotificationId = null;
+});
+</script>
+{% endblock %}
