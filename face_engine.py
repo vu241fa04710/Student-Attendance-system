@@ -35,11 +35,48 @@ def get_face_detector():
 
 
 def open_camera():
-    """Open a low-latency webcam stream with a stable resolution."""
-    camera = cv2.VideoCapture(0, cv2.CAP_DSHOW)
-    if not camera.isOpened():
-        camera.release()
-        camera = cv2.VideoCapture(0)
+    """Open a low-latency webcam stream with a stable resolution.
+
+    Tries several common camera indexes and falls back gracefully when no
+    webcam is attached or when the system does not expose a usable camera.
+    """
+    camera = None
+    candidates = []
+
+    if os.name == "nt":
+        candidates.extend([
+            (0, cv2.CAP_DSHOW),
+            (1, cv2.CAP_DSHOW),
+            (0, cv2.CAP_ANY),
+            (1, cv2.CAP_ANY),
+        ])
+    candidates.extend([
+        (0, cv2.CAP_ANY),
+        (1, cv2.CAP_ANY),
+        (2, cv2.CAP_ANY),
+    ])
+
+    seen = set()
+    for index, backend in candidates:
+        key = (index, backend)
+        if key in seen:
+            continue
+        seen.add(key)
+
+        try:
+            camera = cv2.VideoCapture(index, backend)
+            if camera.isOpened():
+                break
+        except Exception:
+            camera = None
+        finally:
+            if camera is not None and not camera.isOpened():
+                camera.release()
+                camera = None
+
+    if camera is None:
+        return None
+
     camera.set(cv2.CAP_PROP_FRAME_WIDTH, CAMERA_WIDTH)
     camera.set(cv2.CAP_PROP_FRAME_HEIGHT, CAMERA_HEIGHT)
     camera.set(cv2.CAP_PROP_BUFFERSIZE, 1)

@@ -21,10 +21,12 @@ locally on your own laptop, not on a remote server).
 
 import os
 import sys
+import base64
 from functools import wraps
 from datetime import datetime, timedelta
 
 import cv2
+import numpy as np
 from flask import (
     Flask, render_template, request, redirect, url_for,
     session, flash, Response, jsonify
@@ -215,6 +217,75 @@ def attendance_status():
     return jsonify(notification)
 
 
+@app.route("/scan_frame", methods=["POST"])
+def scan_frame():
+    section = request.form.get("section", "")
+    subject = request.form.get("subject", "")
+    image_data = request.form.get("image", "")
+
+    if not section or not subject or not image_data:
+        return jsonify({"status": "error", "message": "Missing section, subject or image."}), 400
+
+    try:
+        if "," in image_data:
+            image_data = image_data.split(",", 1)[1]
+        frame_bytes = base64.b64decode(image_data)
+        array = np.frombuffer(frame_bytes, dtype=np.uint8)
+        frame = cv2.imdecode(array, cv2.IMREAD_COLOR)
+    except Exception:
+        return jsonify({"status": "error", "message": "Invalid image data."}), 400
+
+    if frame is None or frame.size == 0:
+        return jsonify({"status": "error", "message": "No valid frame decoded."}), 400
+
+    db = get_database()
+    names_map = {int(d["_id"]): d["name"] for d in db["students"].find({"section": section})}
+    detector = face_engine.get_face_detector()
+    recognizer = face_engine.load_recognizer()
+    subject_doc = db["subjects"].find_one({"code": subject, "section": section})
+    subject_name = subject_doc["name"] if subject_doc else subject
+    today = today_str()
+    notification_key = (section, subject)
+    notification_id = attendance_notifications.get(notification_key, {}).get("id", 0)
+    marked_today = {
+        doc["student_id"] for doc in db["attendance"].find(
+            {"section": section, "subject_code": subject, "date": today},
+            {"student_id": 1}
+        )
+    }
+
+    frame, results = face_engine.detect_and_recognize(frame, detector, recognizer, names_map)
+    for r in results:
+        sid = r["student_id"]
+        recognized_name = r["name"]
+        if sid is None or recognized_name == "Unknown" or sid not in names_map:
+            continue
+        if sid in marked_today:
+            continue
+        doc = {
+            "student_id": sid, "name": recognized_name, "section": section,
+            "subject_code": subject, "subject_name": subject_name,
+            "date": today, "time": datetime.now().strftime("%H:%M:%S"),
+        }
+        try:
+            db["attendance"].insert_one(doc)
+            marked_today.add(sid)
+            notification_id += 1
+            attendance_notifications[notification_key] = {
+                "id": notification_id,
+                "name": recognized_name,
+                "status": "marked",
+            }
+        except Exception:
+            marked_today.add(sid)
+
+    return jsonify({
+        "status": "ok",
+        "results": results,
+        "notification": attendance_notifications.get(notification_key, {"id": 0, "name": ""}),
+    })
+
+
 def gen_recognition_frames(section, subject):
     db = get_database()
     names_map = {int(d["_id"]): d["name"] for d in db["students"].find({"section": section})}
@@ -238,7 +309,7 @@ def gen_recognition_frames(section, subject):
 
     cam = face_engine.open_camera()
     try:
-        if not cam.isOpened():
+        if cam is None or not cam.isOpened():
             return
         while True:
             ret, frame = cam.read()
@@ -355,7 +426,7 @@ def gen_capture_frames(register_number):
 
     cam = face_engine.open_camera()
     try:
-        if not cam.isOpened():
+        if cam is None or not cam.isOpened():
             return
         while capture_progress.get(register_number, 0) < CAPTURE_TARGET_SAMPLES:
             ret, frame = cam.read()
