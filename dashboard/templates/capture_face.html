@@ -20,7 +20,7 @@
     </div>
 
     <div class="camera-frame" id="camera-frame">
-        <div class="placeholder">Press "Add Face" to begin capturing</div>
+        <div class="placeholder" id="camera-placeholder">Press "Add Face" to begin capturing</div>
     </div>
 
     <div style="margin-top:18px;">
@@ -49,12 +49,82 @@ const progressText = document.getElementById('progress-text');
 const doneMessage = document.getElementById('done-message');
 const target = {{ target_samples }};
 let pollTimer = null;
+let browserStream = null;
+let captureTimer = null;
+let sendingFrame = false;
 
 captureBtn.addEventListener('click', () => {
-    cameraFrame.innerHTML = `<img src="{{ url_for('capture_feed', register_number=student.register_number) }}" alt="Capturing face">`;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showCameraError('This browser does not support camera access.');
+        return;
+    }
+
+    cameraFrame.innerHTML = '<div class="live-tag"><span class="dot"></span> LIVE</div><video id="camera-video" autoplay playsinline muted></video>';
     captureBtn.disabled = true;
-    pollTimer = setInterval(pollProgress, 500);
+
+    navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false,
+    })
+        .then(stream => {
+            browserStream = stream;
+            const video = document.getElementById('camera-video');
+            video.srcObject = stream;
+            return video.play();
+        })
+        .then(() => {
+            sendFrameToServer();
+            captureTimer = setInterval(sendFrameToServer, 250);
+            pollTimer = setInterval(pollProgress, 500);
+        })
+        .catch(error => {
+            console.error('Camera access error:', error);
+            showCameraError('Camera access was blocked. Please allow camera permission and try again.');
+        });
 });
+
+function showCameraError(message) {
+    stopBrowserCamera();
+    cameraFrame.innerHTML = `<div class="placeholder">${message}</div>`;
+    captureBtn.disabled = false;
+}
+
+function stopBrowserCamera() {
+    if (captureTimer) {
+        clearInterval(captureTimer);
+        captureTimer = null;
+    }
+    if (browserStream) {
+        browserStream.getTracks().forEach(track => track.stop());
+        browserStream = null;
+    }
+    const video = document.getElementById('camera-video');
+    if (video) {
+        video.srcObject = null;
+        video.remove();
+    }
+    sendingFrame = false;
+}
+
+function sendFrameToServer() {
+    if (sendingFrame) return;
+    const video = document.getElementById('camera-video');
+    if (!video || video.readyState < 2) return;
+
+    sendingFrame = true;
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 480;
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    fetch("{{ url_for('capture_frame', register_number=student.register_number) }}", {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        body: new URLSearchParams({ image: canvas.toDataURL('image/jpeg', 0.85) }).toString(),
+    })
+        .catch(() => {})
+        .finally(() => { sendingFrame = false; });
+}
 
 function pollProgress() {
     fetch("{{ url_for('capture_status', register_number=student.register_number) }}")
@@ -65,6 +135,7 @@ function pollProgress() {
             progressText.textContent = data.count;
             if (data.count >= target) {
                 clearInterval(pollTimer);
+                stopBrowserCamera();
                 cameraFrame.innerHTML = '<div class="placeholder">Capture complete</div>';
                 captureBtn.style.display = 'none';
                 trainBtn.style.display = 'inline-block';

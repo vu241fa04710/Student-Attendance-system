@@ -416,6 +416,47 @@ def capture_feed(register_number):
     )
 
 
+@app.route("/scan/capture-frame/<register_number>", methods=["POST"])
+@login_required
+def capture_frame(register_number):
+    image_data = request.form.get("image", "")
+    if not image_data:
+        return jsonify({"status": "error", "message": "Missing image."}), 400
+
+    try:
+        if "," in image_data:
+            image_data = image_data.split(",", 1)[1]
+        frame_bytes = base64.b64decode(image_data)
+        frame = cv2.imdecode(np.frombuffer(frame_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+    except Exception:
+        return jsonify({"status": "error", "message": "Invalid image data."}), 400
+
+    if frame is None or frame.size == 0:
+        return jsonify({"status": "error", "message": "No valid frame decoded."}), 400
+
+    db = get_database()
+    student = db["students"].find_one({"_id": int(register_number)})
+    if not student:
+        return jsonify({"status": "error", "message": "Student not found."}), 404
+
+    count = capture_progress.get(register_number, 0)
+    if count >= CAPTURE_TARGET_SAMPLES:
+        return jsonify({"status": "complete", "count": count})
+
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    detector = face_engine.get_face_detector()
+    faces = detector.detectMultiScale(gray, scaleFactor=1.2, minNeighbors=5)
+    if len(faces) > 0:
+        x, y, w, h = faces[0]
+        count += 1
+        face_engine.save_face_sample(
+            frame, gray, (x, y, w, h), register_number, student["name"], count
+        )
+        capture_progress[register_number] = count
+
+    return jsonify({"status": "ok", "count": capture_progress.get(register_number, count)})
+
+
 def gen_capture_frames(register_number):
     db = get_database()
     student = db["students"].find_one({"_id": int(register_number)})
